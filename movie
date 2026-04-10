@@ -1,0 +1,159 @@
+import React, { useEffect, useState } from "react";
+
+const API_KEY = "acb86a48ae29b854dc75b88cabc32f28";
+
+export default function App() {
+  const [movies, setMovies] = useState([]);
+  const [search, setSearch] = useState("");
+  const [year, setYear] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const fetchMovies = async () => {
+    try {
+      setLoading(true);
+
+      const url = search
+        ? `https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${search}`
+        : `https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}`;
+
+      const finalUrl = year ? url + `&primary_release_year=${year}` : url;
+
+      const res = await fetch(finalUrl);
+      const data = await res.json();
+
+      const results = Array.isArray(data.results) ? data.results : [];
+
+      const moviesWithTrailers = await Promise.all(
+        results.slice(0, 10).map(async (movie) => {
+          const videoRes = await fetch(
+            `https://api.themoviedb.org/3/movie/${movie.id}/videos?api_key=${API_KEY}`
+          );
+
+          const videoData = await videoRes.json();
+
+          const trailer = videoData.results?.find(
+            (v) => v.type === "Trailer" && v.site === "YouTube"
+          );
+
+          return {
+            id: movie.id,
+            title: movie.title,
+            year: movie.release_date?.split("-")[0],
+            trailer: trailer
+              ? `https://www.youtube.com/embed/${trailer.key}`
+              : null,
+          };
+        })
+      );
+
+      setMovies(moviesWithTrailers);
+      setLoading(false);
+    } catch (err) {
+      console.error(err);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMovies();
+  }, []);
+
+  return (
+    <div style={styles.app}>
+      <h1 style={styles.title}>🎬 OLEG CINEMA</h1>
+
+      <div style={styles.search}>
+        <input
+          placeholder="Search movie..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={styles.input}
+        />
+
+        <input
+          type="number"
+          placeholder="Year"
+          value={year}
+          onChange={(e) => setYear(e.target.value)}
+          style={styles.input}
+        />
+
+        <button onClick={fetchMovies} style={styles.button}>
+          Search
+        </button>
+      </div>
+
+      {loading && <p style={{ textAlign: "center" }}>Loading...</p>}
+
+      <div style={styles.grid}>
+        {movies.map((m) => (
+          <div key={m.id} style={styles.card}>
+            {m.trailer ? (
+              <iframe
+                width="100%"
+                height="180"
+                src={m.trailer}
+                title={m.title}
+                allowFullScreen
+              />
+            ) : (
+              <div style={styles.noTrailer}>No trailer</div>
+            )}
+
+            <h3>{m.title}</h3>
+            <p>{m.year}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const styles = {
+  app: {
+    background: "#0f0f0f",
+    color: "white",
+    minHeight: "100vh",
+    padding: 20,
+    fontFamily: "Arial",
+  },
+  title: {
+    textAlign: "center",
+    letterSpacing: 6,
+  },
+  search: {
+    display: "flex",
+    gap: 10,
+    justifyContent: "center",
+    margin: "20px 0",
+  },
+  input: {
+    padding: 10,
+    borderRadius: 5,
+    border: "none",
+  },
+  button: {
+    padding: "10px 15px",
+    background: "red",
+    color: "white",
+    border: "none",
+    cursor: "pointer",
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(250px,1fr))",
+    gap: 20,
+  },
+  card: {
+    background: "#1c1c1c",
+    padding: 10,
+    borderRadius: 10,
+  },
+  noTrailer: {
+    height: 180,
+    background: "#333",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+};
